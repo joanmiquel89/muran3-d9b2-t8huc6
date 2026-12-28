@@ -1,28 +1,74 @@
 <!doctype html>
-<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>·</title><link rel="icon" href="data:,">
-<style>html,body{margin:0;height:100%;background:#0b0c0e;color:#e9e4da;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}body{display:grid;place-items:center;text-align:center}main{max-width:34ch;padding:24px}button{font:inherit;color:inherit;background:none;border:1px solid #e9e4da88;border-radius:999px;padding:.5em 1.3em;margin-top:1.2em;cursor:pointer}</style>
-</head><body><main><p id="t">Obrint…</p><button id="b" hidden>Entra-hi igualment</button></main>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>·</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#0b0c0e;color:#e9e4da;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}body{display:grid;place-items:center;text-align:center}main{max-width:36ch;padding:24px}button{font:inherit;color:#0b0c0e;background:#e9e4da;border:0;border-radius:999px;padding:.6em 1.5em;margin-top:.9em}input{font:inherit;width:100%;box-sizing:border-box;padding:.6em;border-radius:8px;border:1px solid #e9e4da88;background:#1b1d21;color:inherit;margin-top:1em}small{display:block;margin-top:1.6em;opacity:.6}</style>
+</head><body><main><p id="t">Obrint…</p><form id="f" hidden><input id="e" aria-label="Enllaç sencer" placeholder="Enganxa aquí l'enllaç" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"><button>Obre</button></form><button id="b" type="button" hidden>Torna-ho a provar</button><small id="c"></small></main>
 <script>
-(async () => {
-  const t = document.getElementById('t'), b = document.getElementById('b'), diu = s => { t.textContent = s; };
-  const INCOMPLET = 'Aquest enllaç no és complet. Obre\'l sencer, tal com te l\'han enviat.';
-  const d = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-  if (!('serviceWorker' in navigator) || !window.DecompressionStream) return diu('Aquest navegador no ho pot obrir. Prova-ho amb el Google Chrome, sense la finestra d\'incògnit.');
-  const [k, ...mes] = location.hash.slice(1).split('&'); if (k.length !== 22) return diu(INCOMPLET);
-  let clau, xm;
-  try { clau = await crypto.subtle.importKey('raw', d(k), 'AES-GCM', false, ['decrypt']); } catch (e) { return diu(INCOMPLET); }
-  try { const r = await fetch('m.bin', { cache: 'no-cache' }); if (!r.ok) throw 0; xm = new Uint8Array(await r.arrayBuffer()); } catch (e) { return diu('Ara no s\'hi arriba. Mira la connexió i torna-ho a provar.'); }
-  let man;
-  try { const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: xm.subarray(0, 12), additionalData: new TextEncoder().encode('m') }, clau, xm.subarray(12));
-    man = JSON.parse(await new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); } catch (e) { return diu(INCOMPLET); }
-  try {
-    await navigator.serviceWorker.register('sw.js', { scope: './' });
-    const reg = await navigator.serviceWorker.ready;
-    await new Promise((ok, no) => { const c = new MessageChannel(); c.port1.onmessage = e => e.data === 'fet' ? ok() : no(e.data); setTimeout(() => no('temps'), 15000); reg.active.postMessage({ clau, man }, [c.port2]); });
-  } catch (e) { return diu('El navegador no ha deixat obrir-ho. Tanca la pestanya i torna-ho a provar.'); }
-  const entra = () => { try { sessionStorage.setItem('porta', location.href.split('#')[0] + '#' + k); } catch (e) {} location.replace('j/index.html' + (mes.length ? '#' + mes.join('&') : '')); };
-  return entra();
-  diu('Això està fet per a un ordinador, amb teclat, ratolí i el Google Chrome.'); b.hidden = false; b.onclick = entra;
+/* Porta directa: desxifra dins la mateixa pàgina, sense cap programa de fons, i no toca l'adreça. Així va als navegadors interns de les
+   aplicacions i, si algú copia l'enllaç de la barra del navegador, la clau hi continua essent. Sintaxi vella a posta: si un mòbil és antic, ho ha de poder dir. */
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); }, pas = 'inici', ARREL = location.pathname.replace(/[^/]*$/, ''), REC = 'porta:' + ARREL, MAG = 'porter:' + ARREL;
+  function diu(s) { if ($('t')) $('t').textContent = s; }
+  function falla(s, e) { if (!$('t')) return; diu(s); $('b').hidden = false; $('b').onclick = function () { location.reload(); };
+    var u = navigator.userAgent, m = /OS (\d+[_.]\d+)/.exec(u); $('c').textContent = 'Si no s\'arregla, envia\'n una captura: ' + pas + (m ? ', iOS ' + m[1].replace('_', '.') : '') + (e ? ', ' + String(e.message || e).slice(0, 90) : ''); }
+  function clauDe(s) { try { s = decodeURIComponent(s); } catch (e) {} var m = /#\s*([\w-]{22})(?![\w-])(?:[^&]*&(\S*))?/.exec(s); return m && { k: m[1], mes: m[2] || '' }; }
+  function demana(s) { diu(s); $('f').hidden = false; $('f').onsubmit = function (e) { e.preventDefault(); var x = clauDe($('e').value) || clauDe('#' + $('e').value.trim()); if (!x) { diu('Aquí hi falta un tros. Copia\'l sencer del missatge i torna-ho a provar.'); return; } location.hash = '#' + x.k + (x.mes ? '&' + x.mes : ''); location.reload(); }; }
+  // ---- descomprimir: amb el que duu el navegador i, si és antic (iPhone d'abans de l'iOS 16.4), a mà
+  function infla(s) {
+    var f = s[3], i = 10; if (f & 4) i += 2 + s[i] + (s[i + 1] << 8); if (f & 8) while (s[i++]); if (f & 16) while (s[i++]); if (f & 2) i += 2;
+    var z = s.length, o = new Uint8Array((s[z - 4] | s[z - 3] << 8 | s[z - 2] << 16 | s[z - 1] << 24) >>> 0), p = 0, b = 0, n = 0, k, l, fi, t;
+    function bits(q) { while (n < q) { b |= s[i++] << n; n += 8; } var v = b & ((1 << q) - 1); b >>>= q; n -= q; return v; }
+    function arbre(L) { var c = new Uint16Array(16), d = new Uint16Array(17), S = new Uint16Array(L.length), j; for (j = 0; j < L.length; j++) c[L[j]]++; c[0] = 0; for (j = 1; j < 16; j++) d[j + 1] = d[j] + c[j]; for (j = 0; j < L.length; j++) if (L[j]) S[d[L[j]]++] = j; return { c: c, S: S }; }
+    function sim(h) { var a = 0, r = 0, x = 0, j, q; for (j = 1; j < 16; j++) { if (!n) { b = s[i++]; n = 8; } a |= b & 1; b >>>= 1; n--; q = h.c[j]; if (a - q < r) return h.S[x + a - r]; x += q; r = (r + q) << 1; a <<= 1; } throw new Error('zip'); }
+    var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+      DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13], OR = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+    do { fi = bits(1); t = bits(2);
+      if (t === 0) { n = b = 0; l = s[i] | s[i + 1] << 8; i += 4; o.set(s.subarray(i, i + l), p); p += l; i += l; }
+      else { var A, B, L = [], x;
+        if (t === 1) { for (k = 0; k < 288; k++) L.push(k < 144 ? 8 : k < 256 ? 9 : k < 280 ? 7 : 8); A = arbre(L); L = []; for (k = 0; k < 30; k++) L.push(5); B = arbre(L); }
+        else { var nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, C = []; for (k = 0; k < 19; k++) C.push(0); for (k = 0; k < nc; k++) C[OR[k]] = bits(3); C = arbre(C);
+          while (L.length < nl + nd) { x = sim(C); if (x < 16) L.push(x); else { var v = x === 16 ? L[L.length - 1] : 0; l = x === 16 ? 3 + bits(2) : x === 17 ? 3 + bits(3) : 11 + bits(7); while (l--) L.push(v); } }
+          A = arbre(L.slice(0, nl)); B = arbre(L.slice(nl)); }
+        while ((x = sim(A)) !== 256) { if (x < 256) o[p++] = x; else { x -= 257; l = LB[x] + bits(LE[x]); x = sim(B); k = p - DB[x] - bits(DE[x]); while (l--) o[p++] = o[k++]; } } }
+    } while (!fi);
+    return o; }
+  async function gunzip(u) { if (window.DecompressionStream && Blob.prototype.stream) try { return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch (e) {} return infla(u); }
+  // ---- baixar i desxifrar
+  var clau, man, mag = null, fets = {};
+  async function baixa(u, o) { for (var i = 0; ; i++) { try { var r = await fetch(u, o); if (r.ok) return r; if (i > 1) throw new Error('resposta ' + r.status); } catch (e) { if (i > 1) throw e; } await new Promise(function (k) { setTimeout(k, 400 + 900 * i); }); } }
+  async function obre(b, nom) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new TextEncoder().encode(nom) }, clau, b.subarray(12))); }
+  async function dades(rel) { var x = man[rel]; if (!x) throw new Error('no hi és ' + rel); var u = ARREL + 'p/' + x.n, r = null; try { if (mag) r = await mag.match(u); } catch (e) {}
+    if (!r) { r = await baixa(u); try { if (mag) await mag.put(u, r.clone()); } catch (e) {} }
+    var d = await obre(new Uint8Array(await r.arrayBuffer()), x.n); return x.z ? gunzip(d) : d; }
+  function blob(d, t) { return URL.createObjectURL(new Blob([d], { type: t })); }
+  function fitxer(rel) { if (!fets[rel]) { fets[rel] = dades(rel).then(function (d) { return blob(d, man[rel].t); }); fets[rel].catch(function () { delete fets[rel]; }); } return fets[rel]; }
+  async function text(rel) { return new TextDecoder().decode(await dades(rel)); }
+  var mods = {};
+  function modul(rel) { return mods[rel] || (mods[rel] = (async function () { var s = await text(rel), re = /(\bfrom\s*|\bimport\s*)(['"])\.\/([\w.-]+\.js)\2/g, m, n = []; while ((m = re.exec(s))) if (n.indexOf(m[3]) < 0) n.push(m[3]);
+    var U = await Promise.all(n.map(modul)); return blob(s.replace(re, function (_, a, q, f) { return a + q + U[n.indexOf(f)] + q; }), 'text/javascript'); })()); }
+  async function entra() {
+    var x = clauDe(location.hash), g = null; try { g = localStorage.getItem(REC); } catch (e) {}
+    if (!x && g) { x = clauDe('#' + g); if (x) history.replaceState(null, '', location.pathname + '#' + x.k); }
+    if (x && location.search) history.replaceState(null, '', ARREL + '#' + x.k + (x.mes ? '&' + x.mes : ''));
+    if (!x) return demana(location.hash.length > 1 ? 'A aquest enllaç li falta un tros. Copia\'l sencer del missatge i enganxa\'l aquí.' : 'A aquest enllaç li falta el tros del final. Copia\'l sencer del missatge i enganxa\'l aquí.');
+    if (!window.crypto || !crypto.subtle || !window.TextDecoder) return falla('Aquest navegador és massa antic. Obre l\'enllaç amb el Safari o el Google Chrome.');
+    var b;
+    pas = 'clau'; clau = await crypto.subtle.importKey('raw', Uint8Array.from(atob(x.k.replace(/-/g, '+').replace(/_/g, '/') + '=='), function (c) { return c.charCodeAt(0); }), 'AES-GCM', false, ['decrypt']);
+    pas = 'llista'; b = new Uint8Array(await (await baixa(ARREL + 'm.bin', { cache: 'no-cache' })).arrayBuffer());
+    try { b = await obre(b, 'm'); } catch (e) { return demana('La clau d\'aquest enllaç no és bona: hi deu faltar una lletra. Copia\'l sencer del missatge i enganxa\'l aquí.'); }
+    man = JSON.parse(new TextDecoder().decode(await gunzip(b)));
+    try { localStorage.setItem(REC, x.k); } catch (e) {}
+    try { mag = await caches.open(MAG); var vius = {}; Object.keys(man).forEach(function (k) { vius[man[k].n] = 1; }); mag.keys().then(function (K) { K.forEach(function (r) { if (!vius[r.url.split('/').pop()]) mag.delete(r); }); }).catch(function () {}); } catch (e) { mag = null; }
+    try { navigator.serviceWorker.getRegistrations().then(function (R) { R.forEach(function (r) { if (new URL(r.scope).pathname === ARREL) r.unregister(); }); }).catch(function () {}); } catch (e) {}      // el d'abans ja no hi fa res
+    window.PORTA = location.origin + ARREL + '#' + x.k; window.FITXER = fitxer; window.GUNZIP = gunzip;
+    pas = 'pàgina'; var P = await Promise.all([text('index.html'), text('estil.css'), fitxer('hanken.woff2'), modul('app.js')]);
+    var doc = new DOMParser().parseFromString(P[0], 'text/html'), S = [].slice.call(doc.querySelectorAll('script')), st = doc.createElement('style'), l = doc.querySelector('link[rel=stylesheet]');
+    S.forEach(function (s) { s.remove(); }); st.textContent = P[1].replace('url(hanken.woff2)', 'url(' + P[2] + ')'); l.parentNode.replaceChild(st, l);
+    document.replaceChild(document.adoptNode(doc.documentElement), document.documentElement); scrollTo(0, 0);
+    S.forEach(function (s) { var n = document.createElement('script'); if (s.type === 'module') { n.type = 'module'; n.src = P[3]; } else n.textContent = s.textContent; document.body.appendChild(n); });
+    addEventListener('hashchange', function () { var y = clauDe(location.hash); if (y) location.reload(); });      // un altre enllaç obert a la mateixa pestanya
+  }
+  entra().catch(function (e) { falla(navigator.onLine === false ? 'Ara no hi ha connexió. Quan n\'hi hagi, torna-ho a provar.' : 'No s\'ha acabat de carregar.', e); });
 })();
 </script></body></html>
